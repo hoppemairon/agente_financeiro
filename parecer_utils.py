@@ -1,7 +1,7 @@
 from datetime import datetime
 import pandas as pd
 
-def gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo):
+def gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo, setor=None):
     """
     Gera parecer técnico completo com base nos indicadores calculados
     """
@@ -13,14 +13,14 @@ def gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo):
     endividamento = indicadores['alavancagem']['Valor (%)'].iloc[0]
     
     # Identificar ressalvas e pontos positivos
-    ressalvas = identificar_ressalvas(indicadores)
-    pontos_positivos = identificar_pontos_positivos(indicadores)
+    ressalvas = identificar_ressalvas(indicadores, setor)
+    pontos_positivos = identificar_pontos_positivos(indicadores, setor)
     
     # Gerar parecer principal
-    parecer = gerar_parecer_principal(empresa, periodo, indicadores, ressalvas, pontos_positivos)
+    parecer = gerar_parecer_principal(empresa, periodo, indicadores, ressalvas, pontos_positivos, setor)
     
     # Gerar notas explicativas
-    notas = gerar_notas_explicativas(indicadores, vertical, horizontal)
+    notas = gerar_notas_explicativas(indicadores, vertical, horizontal, setor)
     
     return {
         'parecer': parecer,
@@ -29,7 +29,7 @@ def gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo):
         'pontos_positivos': pontos_positivos
     }
 
-def gerar_parecer_principal(empresa, periodo, indicadores, ressalvas, pontos_positivos):
+def gerar_parecer_principal(empresa, periodo, indicadores, ressalvas, pontos_positivos, setor=None):
     """
     Gera o texto principal do parecer com análise robusta de cada indicador
     """
@@ -111,7 +111,7 @@ Esta análise baseia-se exclusivamente nas informações fornecidas e presume a 
     
     return parecer
 
-def gerar_notas_explicativas(indicadores, vertical, horizontal):
+def gerar_notas_explicativas(indicadores, vertical, horizontal, setor=None):
     """
     Gera notas explicativas detalhadas
     """
@@ -146,7 +146,7 @@ def gerar_notas_explicativas(indicadores, vertical, horizontal):
     
     return notas
 
-def identificar_ressalvas(indicadores):
+def identificar_ressalvas(indicadores, setor=None):
     """
     Identifica pontos de atenção nos indicadores
     """
@@ -154,32 +154,47 @@ def identificar_ressalvas(indicadores):
     
     # Verificar liquidez
     liquidez_corrente = indicadores['liquidez']['Valor'].iloc[0]
-    if liquidez_corrente < 1.0:
-        ressalvas.append(f"Liquidez corrente abaixo de 1,0 ({liquidez_corrente:.2f}) - Dificuldade potencial para honrar obrigações de curto prazo")
+    
+    # Thresholds específicos para agricultura
+    if setor == 'agricultura':
+        if liquidez_corrente < 1.2:
+            ressalvas.append(f"Liquidez corrente abaixo do ideal para agronegócio ({liquidez_corrente:.2f}) - Setor demanda maior capital de giro devido à sazonalidade")
+    else:
+        if liquidez_corrente < 1.0:
+            ressalvas.append(f"Liquidez corrente abaixo de 1,0 ({liquidez_corrente:.2f}) - Dificuldade potencial para honrar obrigações de curto prazo")
     
     # Verificar rentabilidade
     margem_liquida = indicadores['rentabilidade']['Valor (%)'].iloc[0]
     if margem_liquida < 0:
         ressalvas.append(f"Margem líquida negativa ({margem_liquida:.1f}%) - Empresa operando com prejuízo")
-    elif margem_liquida < 2:
+    elif setor == 'agricultura' and margem_liquida < 8:
+        ressalvas.append(f"Margem líquida abaixo da média do agronegócio ({margem_liquida:.1f}%) - Sugere necessidade de otimização de custos")
+    elif setor != 'agricultura' and margem_liquida < 2:
         ressalvas.append(f"Margem líquida baixa ({margem_liquida:.1f}%) - Baixa capacidade de geração de lucros")
     
     # Verificar ROE
     roe = indicadores['rentabilidade']['Valor (%)'].iloc[1]
-    if roe < 5:
+    if setor == 'agricultura' and roe < 12:
+        ressalvas.append(f"ROE abaixo da média do agronegócio ({roe:.1f}%) - Retorno sobre patrimônio inferior ao esperado para o setor")
+    elif setor != 'agricultura' and roe < 5:
         ressalvas.append(f"ROE baixo ({roe:.1f}%) - Baixo retorno sobre o patrimônio líquido")
     
     # Verificar endividamento
     endividamento = indicadores['alavancagem']['Valor (%)'].iloc[0]
-    if endividamento > 70:
+    if setor == 'agricultura' and endividamento > 50:
+        ressalvas.append(f"Endividamento elevado para agronegócio ({endividamento:.1f}%) - Setor tradicionalmente opera com menor alavancagem devido aos riscos")
+    elif setor != 'agricultura' and endividamento > 70:
         ressalvas.append(f"Endividamento elevado ({endividamento:.1f}%) - Alto risco financeiro")
     
     if not ressalvas:
-        ressalvas.append("Não foram identificadas ressalvas significativas nos indicadores analisados")
+        if setor == 'agricultura':
+            ressalvas.append("Indicadores dentro dos padrões esperados para empresas do agronegócio")
+        else:
+            ressalvas.append("Não foram identificadas ressalvas significativas nos indicadores analisados")
     
     return ressalvas
 
-def identificar_pontos_positivos(indicadores):
+def identificar_pontos_positivos(indicadores, setor=None):
     """
     Identifica pontos fortes nos indicadores
     """
@@ -187,26 +202,37 @@ def identificar_pontos_positivos(indicadores):
     
     # Verificar liquidez
     liquidez_corrente = indicadores['liquidez']['Valor'].iloc[0]
-    if liquidez_corrente >= 1.5:
+    if setor == 'agricultura' and liquidez_corrente >= 1.6:
+        pontos_positivos.append(f"Excelente liquidez para agronegócio ({liquidez_corrente:.2f}) - Boa capacidade para enfrentar sazonalidade")
+    elif setor != 'agricultura' and liquidez_corrente >= 1.5:
         pontos_positivos.append(f"Excelente liquidez corrente ({liquidez_corrente:.2f}) - Boa capacidade de pagamento")
     
     # Verificar rentabilidade
     margem_liquida = indicadores['rentabilidade']['Valor (%)'].iloc[0]
-    if margem_liquida >= 10:
+    if setor == 'agricultura' and margem_liquida >= 12:
+        pontos_positivos.append(f"Excelente margem líquida para agronegócio ({margem_liquida:.1f}%) - Superior à média do setor")
+    elif setor != 'agricultura' and margem_liquida >= 10:
         pontos_positivos.append(f"Excelente margem líquida ({margem_liquida:.1f}%) - Boa eficiência operacional")
     
     # Verificar ROE
     roe = indicadores['rentabilidade']['Valor (%)'].iloc[1]
-    if roe >= 15:
+    if setor == 'agricultura' and roe >= 18:
+        pontos_positivos.append(f"Excelente ROE para agronegócio ({roe:.1f}%) - Retorno superior à média do setor agrícola")
+    elif setor != 'agricultura' and roe >= 15:
         pontos_positivos.append(f"Excelente ROE ({roe:.1f}%) - Alto retorno para os acionistas")
     
     # Verificar endividamento
     endividamento = indicadores['alavancagem']['Valor (%)'].iloc[0]
-    if endividamento <= 30:
+    if setor == 'agricultura' and endividamento <= 35:
+        pontos_positivos.append(f"Endividamento conservador para agronegócio ({endividamento:.1f}%) - Estrutura financeira sólida para o setor")
+    elif setor != 'agricultura' and endividamento <= 30:
         pontos_positivos.append(f"Baixo endividamento ({endividamento:.1f}%) - Baixo risco financeiro")
     
     if not pontos_positivos:
-        pontos_positivos.append("Indicadores dentro dos padrões de mercado")
+        if setor == 'agricultura':
+            pontos_positivos.append("Indicadores alinhados com as características do agronegócio")
+        else:
+            pontos_positivos.append("Indicadores dentro dos padrões de mercado")
     
     return pontos_positivos
 

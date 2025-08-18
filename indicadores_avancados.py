@@ -159,16 +159,19 @@ class IndicadoresAvancados:
             indicadores = []
             
             # Giros e Rotatividade
+            giro_estoque = 0
+            giro_receber = 0
+            
             if receita_liquida > 0:
                 giro_ativo_total = receita_liquida / ativo_total if ativo_total > 0 else 0
                 indicadores.append(['Giro do Ativo Total', giro_ativo_total, self._avaliar_giro_ativo(giro_ativo_total)])
             
-            if cpv > 0:
-                giro_estoque = cpv / estoque if estoque > 0 else 0
+            if cpv > 0 and estoque > 0:
+                giro_estoque = cpv / estoque
                 indicadores.append(['Giro do Estoque (vezes/ano)', giro_estoque, self._avaliar_giro_estoque(giro_estoque)])
             
-            if receita_liquida > 0:
-                giro_receber = receita_liquida / contas_receber if contas_receber > 0 else 0
+            if receita_liquida > 0 and contas_receber > 0:
+                giro_receber = receita_liquida / contas_receber
                 indicadores.append(['Giro Contas a Receber', giro_receber, self._avaliar_giro_receber(giro_receber)])
             
             # Prazos Médios (em dias)

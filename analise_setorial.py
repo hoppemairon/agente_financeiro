@@ -97,6 +97,16 @@ class AnaliseSetorial:
                 'roa': {'p25': 3, 'mediana': 5, 'p75': 8, 'referencia': 5},
                 'liquidez_corrente': {'p25': 1.1, 'mediana': 1.4, 'p75': 1.8, 'referencia': 1.4},
                 'endividamento': {'p25': 40, 'mediana': 55, 'p75': 70, 'referencia': 55}
+            },
+            'agricultura': {
+                'nome': 'Agricultura e Agronegócio',
+                'margem_bruta': {'p25': 25, 'mediana': 35, 'p75': 45, 'referencia': 35},
+                'margem_liquida': {'p25': 5, 'mediana': 10, 'p75': 18, 'referencia': 10},
+                'roe': {'p25': 8, 'mediana': 15, 'p75': 25, 'referencia': 15},
+                'roa': {'p25': 4, 'mediana': 8, 'p75': 15, 'referencia': 8},
+                'liquidez_corrente': {'p25': 1.2, 'mediana': 1.6, 'p75': 2.2, 'referencia': 1.6},
+                'endividamento': {'p25': 30, 'mediana': 45, 'p75': 60, 'referencia': 45},
+                'giro_estoque': {'p25': 3, 'mediana': 5, 'p75': 8, 'referencia': 5}
             }
         }
     

@@ -539,7 +539,7 @@ with tab6:
             horizontal = analise_horizontal(dados_balanco) if 'Valor_Anterior' in dados_balanco.columns else None
             
             # Gerar parecer automático
-            parecer_info = gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo)
+            parecer_info = gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo, setor_selecionado)
             
             col1, col2 = st.columns([3, 2])
             

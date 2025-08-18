@@ -29,47 +29,56 @@ def calcular_indicadores(dados):
                 dados_dict[str(row['Conta']).strip()] = 0
         
         # Indicadores de Liquidez
-        liquidez_corrente = safe_divide(
-            dados_dict.get('Ativo Circulante', 0),
-            dados_dict.get('Passivo Circulante', 1)
-        )
+        ativo_circulante = buscar_conta_flexivel(dados_dict, [
+            'ATIVO CIRCULANTE', 'Ativo Circulante', 'Ativos Circulantes'
+        ])
         
-        liquidez_seca = safe_divide(
-            dados_dict.get('Ativo Circulante', 0) - dados_dict.get('Estoque', 0),
-            dados_dict.get('Passivo Circulante', 1)
-        )
+        passivo_circulante = buscar_conta_flexivel(dados_dict, [
+            'PASSIVO CIRCULANTE', 'Passivo Circulante', 'Passivos Circulantes'
+        ])
         
-        liquidez_imediata = safe_divide(
-            dados_dict.get('Caixa e Equivalentes', 0),
-            dados_dict.get('Passivo Circulante', 1)
-        )
+        estoques = buscar_conta_flexivel(dados_dict, [
+            'Estoques', 'ESTOQUES', 'Estoque', 'ESTOQUE'
+        ])
+        
+        caixa_equiv = buscar_conta_flexivel(dados_dict, [
+            'Caixa e Equivalentes de Caixa', 'Caixa e Equivalentes', 'CAIXA', 'Caixa', 'Disponibilidades'
+        ])
+        
+        liquidez_corrente = safe_divide(ativo_circulante, passivo_circulante)
+        liquidez_seca = safe_divide(ativo_circulante - estoques, passivo_circulante)
+        liquidez_imediata = safe_divide(caixa_equiv, passivo_circulante)
         
         # Indicadores de Rentabilidade
-        margem_liquida = safe_divide(
-            dados_dict.get('Lucro Líquido', 0),
-            dados_dict.get('Receita Líquida', 1)
-        ) * 100
+        receita_liquida = buscar_conta_flexivel(dados_dict, [
+            'RECEITA LÍQUIDA', 'Receita Líquida', 'Receita Operacional Líquida'
+        ])
         
-        roe = safe_divide(
-            dados_dict.get('Lucro Líquido', 0),
-            dados_dict.get('Patrimônio Líquido', 1)
-        ) * 100
+        lucro_liquido = buscar_conta_flexivel(dados_dict, [
+            'LUCRO LÍQUIDO', 'Lucro Líquido', 'Resultado Líquido'
+        ])
         
-        roa = safe_divide(
-            dados_dict.get('Lucro Líquido', 0),
-            dados_dict.get('Ativo Total', 1)
-        ) * 100
+        patrimonio_liquido = buscar_conta_flexivel(dados_dict, [
+            'PATRIMÔNIO LÍQUIDO', 'Patrimônio Líquido', 'PL'
+        ])
+        
+        ativo_total = buscar_conta_flexivel(dados_dict, [
+            'ATIVO TOTAL', 'Ativo Total', 'Total do Ativo'
+        ])
+        
+        margem_liquida = safe_divide(lucro_liquido, receita_liquida) * 100
+        roe = safe_divide(lucro_liquido, patrimonio_liquido) * 100
+        roa = safe_divide(lucro_liquido, ativo_total) * 100
         
         # Indicadores de Alavancagem
-        endividamento_total = safe_divide(
-            dados_dict.get('Passivo Circulante', 0) + dados_dict.get('Passivo Não Circulante', 0),
-            dados_dict.get('Ativo Total', 1)
-        ) * 100
+        passivo_nao_circulante = buscar_conta_flexivel(dados_dict, [
+            'PASSIVO NÃO CIRCULANTE', 'Passivo Não Circulante', 'Passivo Longo Prazo'
+        ])
         
-        participacao_capital_terceiros = safe_divide(
-            dados_dict.get('Passivo Circulante', 0) + dados_dict.get('Passivo Não Circulante', 0),
-            dados_dict.get('Patrimônio Líquido', 1)
-        ) * 100
+        total_passivos = passivo_circulante + passivo_nao_circulante
+        
+        endividamento_total = safe_divide(total_passivos, ativo_total) * 100
+        participacao_capital_terceiros = safe_divide(total_passivos, patrimonio_liquido) * 100
         
         # Organizar em dataframes com formatação de porcentagem
         indicadores = {
@@ -118,6 +127,10 @@ def analise_vertical(dados):
         dados_vertical = dados.copy()
         dados_vertical['Participacao_Percentual'] = 0.0
         
+        # Verificar se existe coluna 'Tipo', senão inferir dos nomes das contas
+        if 'Tipo' not in dados_vertical.columns:
+            dados_vertical['Tipo'] = dados_vertical['Conta'].apply(inferir_tipo_conta)
+        
         # Para cada tipo, calcular percentual em relação ao total do grupo
         tipos = dados_vertical['Tipo'].unique()
         
@@ -134,6 +147,35 @@ def analise_vertical(dados):
         
     except Exception as e:
         raise Exception(f"Erro na análise vertical: {e}")
+
+def inferir_tipo_conta(conta):
+    """
+    Infere o tipo da conta com base no nome
+    """
+    conta = str(conta).upper().strip()
+    
+    if any(x in conta for x in ['ATIVO CIRCULANTE', 'CAIXA', 'APLICAÇÕES', 'CONTAS A RECEBER', 'ESTOQUES', 'DESPESAS ANTECIPADAS']):
+        return 'Ativo Circulante'
+    elif any(x in conta for x in ['ATIVO NÃO CIRCULANTE', 'REALIZÁVEL', 'INVESTIMENTOS', 'IMOBILIZADO', 'INTANGÍVEL']):
+        return 'Ativo Não Circulante'
+    elif any(x in conta for x in ['ATIVO TOTAL']):
+        return 'Ativo Total'
+    elif any(x in conta for x in ['PASSIVO CIRCULANTE', 'FORNECEDORES', 'EMPRÉSTIMOS', 'OBRIGAÇÕES']):
+        return 'Passivo Circulante'
+    elif any(x in conta for x in ['PASSIVO NÃO CIRCULANTE', 'PROVISÕES']):
+        return 'Passivo Não Circulante'
+    elif any(x in conta for x in ['PATRIMÔNIO LÍQUIDO', 'CAPITAL', 'RESERVAS', 'LUCROS']):
+        return 'Patrimônio Líquido'
+    elif any(x in conta for x in ['RECEITA', 'FATURAMENTO']):
+        return 'Receitas'
+    elif any(x in conta for x in ['CUSTO', 'CPV']):
+        return 'Custos'
+    elif any(x in conta for x in ['DESPESA', 'DESPESAS']):
+        return 'Despesas'
+    elif any(x in conta for x in ['LUCRO', 'PREJUÍZO', 'RESULTADO', 'EBITDA', 'EBIT']):
+        return 'Resultados'
+    else:
+        return 'Outros'
 
 def analise_horizontal(dados):
     """
@@ -251,6 +293,22 @@ def safe_divide(numerator, denominator):
     if denominator == 0:
         return 0
     return numerator / denominator
+
+def buscar_conta_flexivel(dados_dict, nomes_possiveis):
+    """
+    Busca uma conta no dicionário usando vários nomes possíveis
+    """
+    for nome in nomes_possiveis:
+        # Busca exata
+        if nome in dados_dict:
+            return dados_dict[nome]
+        
+        # Busca parcial (ignorando maiúsculas/minúsculas)
+        for key in dados_dict.keys():
+            if nome.upper() in key.upper() or key.upper() in nome.upper():
+                return dados_dict[key]
+    
+    return 0
 
 def interpretar_liquidez_corrente(valor):
     if valor >= 1.5:
