@@ -14,6 +14,39 @@ from template_relatorio import gerar_relatorio_corporativo
 from dre_analysis import AnalisadorDRE
 from indicadores_avancados import IndicadoresAvancados
 from analise_setorial import AnaliseSetorial
+from api_financeira import criar_interface_api, verificar_dependencias
+
+# Configuração da página - deve ser a primeira chamada do Streamlit
+st.set_page_config(
+    page_title="Agente Financeiro Avançado - Análise Corporativa", 
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# CSS customizado para métricas menores
+st.markdown("""
+<style>
+    .metric-container {
+        text-align: center; 
+        padding: 10px; 
+        background-color: #f0f2f6; 
+        border-radius: 5px;
+        margin: 5px 0;
+    }
+    .metric-label {
+        margin: 0; 
+        font-size: 12px; 
+        color: #666;
+        font-weight: normal;
+    }
+    .metric-value {
+        margin: 0; 
+        font-size: 18px; 
+        font-weight: bold; 
+        color: #000;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 # Configurar locale para formato brasileiro
 try:
@@ -64,12 +97,6 @@ def formatar_dre_para_exibicao(dre_dados):
     
     return dre_formatada
 
-st.set_page_config(
-    page_title="Agente Financeiro Avançado - Análise Corporativa", 
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
 st.title("🏦 Agente Especialista em Análise Financeira Corporativa")
 st.markdown("*Sistema completo de análise integrada: Balanço Patrimonial + DRE + Benchmarking Setorial*")
 st.markdown("---")
@@ -89,25 +116,77 @@ with st.sidebar:
     st.markdown("---")
     st.subheader("🏭 Análise Setorial")
     setores_disponiveis = analise_setorial.listar_setores_disponiveis()
+    # Definir índice padrão para "agricultura"
+    codigos_setores = setores_disponiveis['codigo'].tolist()
+    indice_agricultura = codigos_setores.index('agricultura') if 'agricultura' in codigos_setores else 0
+    
     setor_selecionado = st.selectbox(
         "Setor da Empresa:",
-        options=setores_disponiveis['codigo'].tolist(),
+        options=codigos_setores,
+        index=indice_agricultura,
         format_func=lambda x: setores_disponiveis[setores_disponiveis['codigo']==x]['nome'].iloc[0],
         help="Selecione o setor para comparação com benchmarks de mercado"
     )
     
     st.markdown("---")
     st.subheader("📊 Dados de Mercado (Opcional)")
+    
+    # Interface para API ou manual
+    metodo_entrada = criar_interface_api()
+    
     dados_mercado = {}
-    col1, col2 = st.columns(2)
-    with col1:
-        acoes_circulacao = st.number_input("Ações em Circulação (milhões):", min_value=0.0, value=0.0)
-        if acoes_circulacao > 0:
-            dados_mercado['acoes_em_circulacao'] = acoes_circulacao * 1000000
-    with col2:
-        preco_acao = st.number_input("Preço da Ação (R$):", min_value=0.0, value=0.0)
-        if preco_acao > 0:
-            dados_mercado['preco_acao'] = preco_acao
+    
+    # Verificar se deve usar dados da API
+    if st.session_state.get('usar_dados_api', False) and 'dados_api' in st.session_state:
+        st.success(f"📊 Usando dados de {st.session_state.get('empresa_api', 'empresa selecionada')} via API")
+        dados_api = st.session_state['dados_api']
+        dados_mercado = dados_api.get('mercado', {})
+        
+        # Exibir dados carregados com fonte menor
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            if dados_mercado.get('acoes_em_circulacao', 0) > 0:
+                st.markdown(f"""
+                <div class='metric-container'>
+                    <p class='metric-label'>Ações em Circulação</p>
+                    <p class='metric-value'>{dados_mercado['acoes_em_circulacao']/1e6:.1f}M</p>
+                </div>
+                """, unsafe_allow_html=True)
+        with col2:
+            if dados_mercado.get('preco_acao', 0) > 0:
+                st.markdown(f"""
+                <div class='metric-container'>
+                    <p class='metric-label'>Preço da Ação</p>
+                    <p class='metric-value'>R$ {dados_mercado['preco_acao']:.2f}</p>
+                </div>
+                """, unsafe_allow_html=True)
+        with col3:
+            if dados_mercado.get('valor_mercado', 0) > 0:
+                st.markdown(f"""
+                <div class='metric-container'>
+                    <p class='metric-label'>Valor de Mercado</p>
+                    <p class='metric-value'>R$ {dados_mercado['valor_mercado']/1e9:.1f}B</p>
+                </div>
+                """, unsafe_allow_html=True)
+        
+        # Opção para limpar dados da API
+        if st.button("🗑️ Limpar Dados da API"):
+            for key in ['dados_api', 'empresa_api', 'usar_dados_api']:
+                if key in st.session_state:
+                    del st.session_state[key]
+            st.rerun()
+    
+    elif metodo_entrada == "📝 Preenchimento Manual":
+        # Interface manual original
+        col1, col2 = st.columns(2)
+        with col1:
+            acoes_circulacao = st.number_input("Ações em Circulação (milhões):", min_value=0.0, value=0.0)
+            if acoes_circulacao > 0:
+                dados_mercado['acoes_em_circulacao'] = acoes_circulacao * 1000000
+        with col2:
+            preco_acao = st.number_input("Preço da Ação (R$):", min_value=0.0, value=0.0)
+            if preco_acao > 0:
+                dados_mercado['preco_acao'] = preco_acao
 
 # Abas principais expandidas
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
@@ -124,110 +203,144 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
 with tab1:
     st.header("📊 Entrada de Dados Financeiros Completos")
     
-    col1, col2 = st.columns(2)
+    # Verificar se temos dados da API
+    dados_api_disponiveis = st.session_state.get('usar_dados_api', False) and 'dados_api' in st.session_state
     
-    with col1:
-        st.subheader("💼 Balanço Patrimonial")
-        balanco_file = st.file_uploader(
-            "Upload Balanço Patrimonial", 
-            type=["xlsx", "xls", "csv"],
-            key="balanco",
-            help="Carregue uma planilha com os dados do balanço patrimonial"
-        )
+    if dados_api_disponiveis:
+        st.info(f"🔗 Dados da API disponíveis para {st.session_state.get('empresa_api', 'empresa selecionada')}")
+        usar_api = st.checkbox("📊 Usar dados da API", value=True)
         
+        if usar_api:
+            dados_api = st.session_state['dados_api']
+            dados_balanco = dados_api.get('balanco')
+            dados_dre = dados_api.get('dre')
+            
+            if dados_balanco is not None:
+                st.success("✅ Balanço Patrimonial carregado da API")
+                st.dataframe(dados_balanco, hide_index=True)
+            else:
+                st.warning("⚠️ Dados do balanço não disponíveis na API")
+                dados_balanco = None
+                
+            if dados_dre is not None:
+                st.success("✅ DRE carregada da API")
+                st.dataframe(dados_dre, hide_index=True)
+            else:
+                st.warning("⚠️ Dados da DRE não disponíveis na API")
+                dados_dre = None
+        else:
+            dados_balanco = None
+            dados_dre = None
+    else:
+        usar_api = False
         dados_balanco = None
-        if balanco_file:
-            try:
-                if balanco_file.name.endswith(('.xlsx', '.xls')):
-                    dados_balanco = pd.read_excel(balanco_file)
-                else:
-                    dados_balanco = pd.read_csv(balanco_file)
-                st.success(f"Balanço carregado: {balanco_file.name}")
-                
-                # Formatar dados para exibição
-                dados_balanco_formatados = dados_balanco.copy()
-                if 'Valor_Atual' in dados_balanco_formatados.columns:
-                    dados_balanco_formatados['Valor_Atual'] = dados_balanco_formatados['Valor_Atual'].apply(formatar_numero_br)
-                if 'Valor_Anterior' in dados_balanco_formatados.columns:
-                    dados_balanco_formatados['Valor_Anterior'] = dados_balanco_formatados['Valor_Anterior'].apply(formatar_numero_br)
-                
-                st.dataframe(dados_balanco_formatados.head(10), hide_index=True)
-            except Exception as e:
-                st.error(f"Erro ao carregar balanço: {e}")
-        
-        if dados_balanco is None:
-            st.markdown("### Template Balanço Patrimonial")
-            template_balanco = {
-                'Conta': [
-                    'Caixa e Equivalentes', 'Contas a Receber', 'Estoque',
-                    'Ativo Circulante', 'Imobilizado', 'Ativo Total',
-                    'Fornecedores', 'Passivo Circulante', 'Empréstimos LP',
-                    'Passivo Total', 'Patrimônio Líquido'
-                ],
-                'Valor_Atual': [0] * 11,
-                'Valor_Anterior': [0] * 11,
-                'Tipo': [
-                    'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo',
-                    'Passivo', 'Passivo', 'Passivo', 'Passivo', 'Patrimônio'
-                ]
-            }
-            dados_balanco = st.data_editor(
-                pd.DataFrame(template_balanco),
-                num_rows="dynamic",
-                use_container_width=True,
-                hide_index=True,
-                key="editor_balanco"
-            )
-    
-    with col2:
-        st.subheader("💰 Demonstração do Resultado (DRE)")
-        dre_file = st.file_uploader(
-            "Upload DRE", 
-            type=["xlsx", "xls", "csv"],
-            key="dre",
-            help="Carregue uma planilha com os dados da DRE"
-        )
-        
         dados_dre = None
-        if dre_file:
-            try:
-                if dre_file.name.endswith(('.xlsx', '.xls')):
-                    dados_dre = pd.read_excel(dre_file)
-                else:
-                    dados_dre = pd.read_csv(dre_file)
-                st.success(f"DRE carregada: {dre_file.name}")
-                
-                # Formatar dados para exibição
-                dados_dre_formatados = dados_dre.copy()
-                if 'Valor_Atual' in dados_dre_formatados.columns:
-                    dados_dre_formatados['Valor_Atual'] = dados_dre_formatados['Valor_Atual'].apply(formatar_numero_br)
-                if 'Valor_Anterior' in dados_dre_formatados.columns:
-                    dados_dre_formatados['Valor_Anterior'] = dados_dre_formatados['Valor_Anterior'].apply(formatar_numero_br)
-                
-                st.dataframe(dados_dre_formatados.head(10), hide_index=True)
-            except Exception as e:
-                st.error(f"Erro ao carregar DRE: {e}")
+    
+    if not usar_api:
+        col1, col2 = st.columns(2)
         
-        if dados_dre is None:
-            st.markdown("### Template DRE")
-            template_dre = {
-                'Conta': [
-                    'Receita Bruta', 'Deduções de Vendas', 'Receita Líquida',
-                    'CPV', 'Lucro Bruto', 'Despesas de Vendas',
-                    'Despesas Administrativas', 'Despesas Operacionais',
-                    'EBITDA', 'Depreciação', 'EBIT',
-                    'Despesas Financeiras', 'Receitas Financeiras', 'Lucro Líquido'
-                ],
-                'Valor_Atual': [0] * 14,
-                'Valor_Anterior': [0] * 14
-            }
-            dados_dre = st.data_editor(
-                pd.DataFrame(template_dre),
-                num_rows="dynamic",
-                use_container_width=True,
-                hide_index=True,
-                key="editor_dre"
+        with col1:
+            st.subheader("💼 Balanço Patrimonial")
+            balanco_file = st.file_uploader(
+                "Upload Balanço Patrimonial", 
+                type=["xlsx", "xls", "csv"],
+                key="balanco",
+                help="Carregue uma planilha com os dados do balanço patrimonial"
             )
+            
+            dados_balanco = None
+            if balanco_file:
+                try:
+                    if balanco_file.name.endswith(('.xlsx', '.xls')):
+                        dados_balanco = pd.read_excel(balanco_file)
+                    else:
+                        dados_balanco = pd.read_csv(balanco_file)
+                    st.success(f"Balanço carregado: {balanco_file.name}")
+                    
+                    # Formatar dados para exibição
+                    dados_balanco_formatados = dados_balanco.copy()
+                    if 'Valor_Atual' in dados_balanco_formatados.columns:
+                        dados_balanco_formatados['Valor_Atual'] = dados_balanco_formatados['Valor_Atual'].apply(formatar_numero_br)
+                    if 'Valor_Anterior' in dados_balanco_formatados.columns:
+                        dados_balanco_formatados['Valor_Anterior'] = dados_balanco_formatados['Valor_Anterior'].apply(formatar_numero_br)
+                    
+                    st.dataframe(dados_balanco_formatados.head(10), hide_index=True)
+                except Exception as e:
+                    st.error(f"Erro ao carregar balanço: {e}")
+            
+            if dados_balanco is None:
+                st.markdown("### Template Balanço Patrimonial")
+                template_balanco = {
+                    'Conta': [
+                        'Caixa e Equivalentes', 'Contas a Receber', 'Estoque',
+                        'Ativo Circulante', 'Imobilizado', 'Ativo Total',
+                        'Fornecedores', 'Passivo Circulante', 'Empréstimos LP',
+                        'Passivo Total', 'Patrimônio Líquido'
+                    ],
+                    'Valor_Atual': [0] * 11,
+                    'Valor_Anterior': [0] * 11,
+                    'Tipo': [
+                        'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo',
+                        'Passivo', 'Passivo', 'Passivo', 'Passivo', 'Patrimônio'
+                    ]
+                }
+                dados_balanco = st.data_editor(
+                    pd.DataFrame(template_balanco),
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    key="editor_balanco"
+                )
+        
+        with col2:
+            st.subheader("💰 Demonstração do Resultado (DRE)")
+            dre_file = st.file_uploader(
+                "Upload DRE", 
+                type=["xlsx", "xls", "csv"],
+                key="dre",
+                help="Carregue uma planilha com os dados da DRE"
+            )
+            
+            dados_dre = None
+            if dre_file:
+                try:
+                    if dre_file.name.endswith(('.xlsx', '.xls')):
+                        dados_dre = pd.read_excel(dre_file)
+                    else:
+                        dados_dre = pd.read_csv(dre_file)
+                    st.success(f"DRE carregada: {dre_file.name}")
+                    
+                    # Formatar dados para exibição
+                    dados_dre_formatados = dados_dre.copy()
+                    if 'Valor_Atual' in dados_dre_formatados.columns:
+                        dados_dre_formatados['Valor_Atual'] = dados_dre_formatados['Valor_Atual'].apply(formatar_numero_br)
+                    if 'Valor_Anterior' in dados_dre_formatados.columns:
+                        dados_dre_formatados['Valor_Anterior'] = dados_dre_formatados['Valor_Anterior'].apply(formatar_numero_br)
+                    
+                    st.dataframe(dados_dre_formatados.head(10), hide_index=True)
+                except Exception as e:
+                    st.error(f"Erro ao carregar DRE: {e}")
+            
+            if dados_dre is None:
+                st.markdown("### Template DRE")
+                template_dre = {
+                    'Conta': [
+                        'Receita Bruta', 'Deduções de Vendas', 'Receita Líquida',
+                        'CPV', 'Lucro Bruto', 'Despesas de Vendas',
+                        'Despesas Administrativas', 'Despesas Operacionais',
+                        'EBITDA', 'Depreciação', 'EBIT',
+                        'Despesas Financeiras', 'Receitas Financeiras', 'Lucro Líquido'
+                    ],
+                    'Valor_Atual': [0] * 14,
+                    'Valor_Anterior': [0] * 14
+                }
+                dados_dre = st.data_editor(
+                    pd.DataFrame(template_dre),
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    hide_index=True,
+                    key="editor_dre"
+                )
     
     # Validação dos dados
     st.markdown("---")
