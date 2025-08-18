@@ -11,6 +11,9 @@ from finance_utils import (
 )
 from parecer_utils import gerar_parecer_completo
 from template_relatorio import gerar_relatorio_corporativo
+from dre_analysis import AnalisadorDRE
+from indicadores_avancados import IndicadoresAvancados
+from analise_setorial import AnaliseSetorial
 
 # Configurar locale para formato brasileiro
 try:
@@ -47,107 +50,214 @@ def formatar_percentual_br(valor):
     except:
         return str(valor)
 
+def formatar_dre_para_exibicao(dre_dados):
+    """Formatar dados da DRE para exibição na interface"""
+    if not isinstance(dre_dados, dict):
+        return {}
+    
+    dre_formatada = {}
+    for key, value in dre_dados.items():
+        if isinstance(value, (int, float)):
+            dre_formatada[key] = formatar_numero_br(value)
+        else:
+            dre_formatada[key] = str(value)
+    
+    return dre_formatada
+
 st.set_page_config(
-    page_title="Agente de Análise de Balanços", 
+    page_title="Agente Financeiro Avançado - Análise Corporativa", 
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-st.title("🏦 Agente Especialista em Economia e Análise de Balanços")
+st.title("🏦 Agente Especialista em Análise Financeira Corporativa")
+st.markdown("*Sistema completo de análise integrada: Balanço Patrimonial + DRE + Benchmarking Setorial*")
 st.markdown("---")
 
-# Sidebar para configurações
+# Inicializar classes dos novos módulos
+analisador_dre = AnalisadorDRE()
+indicadores_avancados = IndicadoresAvancados()
+analise_setorial = AnaliseSetorial()
+
+# Sidebar expandido para configurações
 with st.sidebar:
-    st.header("⚙️ Configurações")
+    st.header("⚙️ Configurações da Análise")
     empresa = st.text_input("Nome da Empresa:", value="Empresa XYZ")
     periodo = st.text_input("Período de Análise:", value="2024")
     analista = st.text_input("Nome do Analista:", value="")
+    
+    st.markdown("---")
+    st.subheader("🏭 Análise Setorial")
+    setores_disponiveis = analise_setorial.listar_setores_disponiveis()
+    setor_selecionado = st.selectbox(
+        "Setor da Empresa:",
+        options=setores_disponiveis['codigo'].tolist(),
+        format_func=lambda x: setores_disponiveis[setores_disponiveis['codigo']==x]['nome'].iloc[0],
+        help="Selecione o setor para comparação com benchmarks de mercado"
+    )
+    
+    st.markdown("---")
+    st.subheader("📊 Dados de Mercado (Opcional)")
+    dados_mercado = {}
+    col1, col2 = st.columns(2)
+    with col1:
+        acoes_circulacao = st.number_input("Ações em Circulação (milhões):", min_value=0.0, value=0.0)
+        if acoes_circulacao > 0:
+            dados_mercado['acoes_em_circulacao'] = acoes_circulacao * 1000000
+    with col2:
+        preco_acao = st.number_input("Preço da Ação (R$):", min_value=0.0, value=0.0)
+        if preco_acao > 0:
+            dados_mercado['preco_acao'] = preco_acao
 
-# Abas principais
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 Dados", "📈 Indicadores", "📝 Parecer", "🏢 Relatório Corporativo", "📋 Exportar"])
+# Abas principais expandidas
+tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
+    "📊 Dados", 
+    "📈 Indicadores Básicos", 
+    "🎯 Análise DRE", 
+    "⚡ Indicadores Avançados",
+    "🏭 Benchmarking Setorial",
+    "📝 Parecer Técnico", 
+    "🏢 Relatório Executivo",
+    "📋 Exportação"
+])
 
 with tab1:
-    st.header("Entrada de Dados Financeiros")
+    st.header("📊 Entrada de Dados Financeiros Completos")
     
-    col1, col2 = st.columns([2, 1])
+    col1, col2 = st.columns(2)
     
     with col1:
-        # Upload de arquivo
-        uploaded_file = st.file_uploader(
-            "Faça upload da planilha de balanço (Excel/CSV)", 
+        st.subheader("💼 Balanço Patrimonial")
+        balanco_file = st.file_uploader(
+            "Upload Balanço Patrimonial", 
             type=["xlsx", "xls", "csv"],
-            help="Carregue uma planilha com os dados do balanço patrimonial e DRE"
+            key="balanco",
+            help="Carregue uma planilha com os dados do balanço patrimonial"
         )
         
-        dados = None
-        if uploaded_file:
+        dados_balanco = None
+        if balanco_file:
             try:
-                if uploaded_file.name.endswith(('.xlsx', '.xls')):
-                    dados = pd.read_excel(uploaded_file)
+                if balanco_file.name.endswith(('.xlsx', '.xls')):
+                    dados_balanco = pd.read_excel(balanco_file)
                 else:
-                    dados = pd.read_csv(uploaded_file)
-                st.success(f"Arquivo carregado: {uploaded_file.name}")
+                    dados_balanco = pd.read_csv(balanco_file)
+                st.success(f"Balanço carregado: {balanco_file.name}")
                 
-                # Formatar dados para exibição com padrão brasileiro
-                dados_formatados = dados.copy()
-                if 'Valor_Atual' in dados_formatados.columns:
-                    dados_formatados['Valor_Atual'] = dados_formatados['Valor_Atual'].apply(formatar_numero_br)
-                if 'Valor_Anterior' in dados_formatados.columns:
-                    dados_formatados['Valor_Anterior'] = dados_formatados['Valor_Anterior'].apply(formatar_numero_br)
+                # Formatar dados para exibição
+                dados_balanco_formatados = dados_balanco.copy()
+                if 'Valor_Atual' in dados_balanco_formatados.columns:
+                    dados_balanco_formatados['Valor_Atual'] = dados_balanco_formatados['Valor_Atual'].apply(formatar_numero_br)
+                if 'Valor_Anterior' in dados_balanco_formatados.columns:
+                    dados_balanco_formatados['Valor_Anterior'] = dados_balanco_formatados['Valor_Anterior'].apply(formatar_numero_br)
                 
-                st.dataframe(dados_formatados.head(), hide_index=True)
+                st.dataframe(dados_balanco_formatados.head(10), hide_index=True)
             except Exception as e:
-                st.error(f"Erro ao carregar arquivo: {e}")
+                st.error(f"Erro ao carregar balanço: {e}")
+        
+        if dados_balanco is None:
+            st.markdown("### Template Balanço Patrimonial")
+            template_balanco = {
+                'Conta': [
+                    'Caixa e Equivalentes', 'Contas a Receber', 'Estoque',
+                    'Ativo Circulante', 'Imobilizado', 'Ativo Total',
+                    'Fornecedores', 'Passivo Circulante', 'Empréstimos LP',
+                    'Passivo Total', 'Patrimônio Líquido'
+                ],
+                'Valor_Atual': [0] * 11,
+                'Valor_Anterior': [0] * 11,
+                'Tipo': [
+                    'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo',
+                    'Passivo', 'Passivo', 'Passivo', 'Passivo', 'Patrimônio'
+                ]
+            }
+            dados_balanco = st.data_editor(
+                pd.DataFrame(template_balanco),
+                num_rows="dynamic",
+                use_container_width=True,
+                hide_index=True,
+                key="editor_balanco"
+            )
     
     with col2:
-        st.info("💡 **Dica:** A planilha deve conter as seguintes colunas básicas:")
-        st.markdown("""
-        - Conta/Descrição
-        - Valor Atual
-        - Valor Anterior (opcional)
-        - Tipo (Ativo, Passivo, Receita, etc.)
-        """)
-    
-    if dados is None:
-        st.markdown("### Ou insira os dados manualmente:")
-        
-        # Template de dados para inserção manual
-        template_data = {
-            'Conta': [
-                'Caixa e Equivalentes',
-                'Contas a Receber',
-                'Estoque',
-                'Ativo Circulante',
-                'Imobilizado',
-                'Ativo Total',
-                'Fornecedores',
-                'Passivo Circulante',
-                'Patrimônio Líquido',
-                'Receita Líquida',
-                'Lucro Líquido'
-            ],
-            'Valor_Atual': [0] * 11,
-            'Valor_Anterior': [0] * 11,
-            'Tipo': [
-                'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo', 'Ativo',
-                'Passivo', 'Passivo', 'Patrimônio', 'Receita', 'Resultado'
-            ]
-        }
-        
-        dados = st.data_editor(
-            pd.DataFrame(template_data),
-            num_rows="dynamic",
-            use_container_width=True,
-            hide_index=True
+        st.subheader("💰 Demonstração do Resultado (DRE)")
+        dre_file = st.file_uploader(
+            "Upload DRE", 
+            type=["xlsx", "xls", "csv"],
+            key="dre",
+            help="Carregue uma planilha com os dados da DRE"
         )
+        
+        dados_dre = None
+        if dre_file:
+            try:
+                if dre_file.name.endswith(('.xlsx', '.xls')):
+                    dados_dre = pd.read_excel(dre_file)
+                else:
+                    dados_dre = pd.read_csv(dre_file)
+                st.success(f"DRE carregada: {dre_file.name}")
+                
+                # Formatar dados para exibição
+                dados_dre_formatados = dados_dre.copy()
+                if 'Valor_Atual' in dados_dre_formatados.columns:
+                    dados_dre_formatados['Valor_Atual'] = dados_dre_formatados['Valor_Atual'].apply(formatar_numero_br)
+                if 'Valor_Anterior' in dados_dre_formatados.columns:
+                    dados_dre_formatados['Valor_Anterior'] = dados_dre_formatados['Valor_Anterior'].apply(formatar_numero_br)
+                
+                st.dataframe(dados_dre_formatados.head(10), hide_index=True)
+            except Exception as e:
+                st.error(f"Erro ao carregar DRE: {e}")
+        
+        if dados_dre is None:
+            st.markdown("### Template DRE")
+            template_dre = {
+                'Conta': [
+                    'Receita Bruta', 'Deduções de Vendas', 'Receita Líquida',
+                    'CPV', 'Lucro Bruto', 'Despesas de Vendas',
+                    'Despesas Administrativas', 'Despesas Operacionais',
+                    'EBITDA', 'Depreciação', 'EBIT',
+                    'Despesas Financeiras', 'Receitas Financeiras', 'Lucro Líquido'
+                ],
+                'Valor_Atual': [0] * 14,
+                'Valor_Anterior': [0] * 14
+            }
+            dados_dre = st.data_editor(
+                pd.DataFrame(template_dre),
+                num_rows="dynamic",
+                use_container_width=True,
+                hide_index=True,
+                key="editor_dre"
+            )
+    
+    # Validação dos dados
+    st.markdown("---")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        if dados_balanco is not None and not dados_balanco.empty:
+            st.success("✅ Balanço Patrimonial carregado")
+        else:
+            st.warning("⚠️ Balanço Patrimonial pendente")
+    
+    with col2:
+        if dados_dre is not None and not dados_dre.empty:
+            st.success("✅ DRE carregada")
+        else:
+            st.warning("⚠️ DRE pendente")
+    
+    with col3:
+        if (dados_balanco is not None and not dados_balanco.empty and 
+            dados_dre is not None and not dados_dre.empty):
+            st.success("🎯 Análise completa disponível")
+        else:
+            st.info("📋 Carregue ambos os demonstrativos para análise completa")
 
 with tab2:
-    if dados is not None and not dados.empty:
-        st.header("📈 Indicadores Financeiros")
+    if (dados_balanco is not None and not dados_balanco.empty):
+        st.header("📈 Indicadores Financeiros Básicos")
         
-        # Calcular indicadores
+        # Calcular indicadores básicos (compatibilidade com sistema anterior)
         try:
-            indicadores = calcular_indicadores(dados)
+            indicadores = calcular_indicadores(dados_balanco)
             
             col1, col2 = st.columns(2)
             
@@ -172,7 +282,7 @@ with tab2:
                 st.dataframe(alavancagem_formatada, use_container_width=True, hide_index=True)
                 
                 st.subheader("📊 Análise Vertical")
-                vertical = analise_vertical(dados)
+                vertical = analise_vertical(dados_balanco)
                 # Formatar coluna de participação percentual brasileira
                 if not vertical.empty:
                     vertical_formatada = vertical.copy()
@@ -183,9 +293,9 @@ with tab2:
                     st.dataframe(vertical_formatada, use_container_width=True, hide_index=True)
             
             # Análise Horizontal
-            if 'Valor_Anterior' in dados.columns:
+            if 'Valor_Anterior' in dados_balanco.columns:
                 st.subheader("📈 Análise Horizontal")
-                horizontal = analise_horizontal(dados)
+                horizontal = analise_horizontal(dados_balanco)
                 if not horizontal.empty:
                     # Formatar coluna de variação percentual brasileira
                     horizontal_formatada = horizontal.copy()
@@ -206,17 +316,227 @@ with tab2:
         except Exception as e:
             st.error(f"Erro ao calcular indicadores: {e}")
     else:
-        st.warning("⚠️ Carregue os dados na aba 'Dados' para visualizar os indicadores.")
+        st.warning("⚠️ Carregue os dados do balanço na aba 'Dados' para visualizar os indicadores básicos.")
 
 with tab3:
-    if dados is not None and not dados.empty:
-        st.header("📝 Parecer e Notas Explicativas")
+    st.header("🎯 Análise Completa da DRE")
+    
+    if dados_dre is not None and not dados_dre.empty:
+        try:
+            # Processar dados da DRE
+            dre_processada = analisador_dre.processar_dados_dre(dados_dre)
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                st.subheader("� Estrutura da DRE")
+                dre_formatada = formatar_dre_para_exibicao(dre_processada)
+                
+                # Exibir DRE estruturada
+                dre_display = []
+                for chave, valor in dre_formatada.items():
+                    nome_limpo = chave.replace('_', ' ').title()
+                    dre_display.append({'Item': nome_limpo, 'Valor': valor})
+                
+                st.dataframe(pd.DataFrame(dre_display), hide_index=True, use_container_width=True)
+                
+                st.subheader("📈 Análise Vertical da DRE")
+                analise_vertical_dre = analisador_dre.analise_vertical_dre(dre_processada)
+                if not analise_vertical_dre.empty:
+                    # Formatar análise vertical
+                    analise_vertical_dre['Valor'] = analise_vertical_dre['Valor'].apply(formatar_numero_br)
+                    analise_vertical_dre['Participacao_Percentual'] = analise_vertical_dre['Participacao_Percentual'].apply(formatar_percentual_br)
+                    st.dataframe(analise_vertical_dre, hide_index=True, use_container_width=True)
+            
+            with col2:
+                st.subheader("💡 Indicadores de Rentabilidade DRE")
+                
+                # Calcular indicadores específicos da DRE
+                indicadores_dre = analisador_dre.calcular_indicadores_dre(dre_processada)
+                
+                # Exibir indicadores em cards
+                col2a, col2b = st.columns(2)
+                
+                with col2a:
+                    if 'margem_bruta' in indicadores_dre:
+                        st.metric("Margem Bruta", f"{indicadores_dre['margem_bruta']:.2f}%".replace('.', ','))
+                    if 'margem_ebitda' in indicadores_dre:
+                        st.metric("Margem EBITDA", f"{indicadores_dre['margem_ebitda']:.2f}%".replace('.', ','))
+                    if 'margem_liquida' in indicadores_dre:
+                        st.metric("Margem Líquida", f"{indicadores_dre['margem_liquida']:.2f}%".replace('.', ','))
+                
+                with col2b:
+                    if 'participacao_cpv' in indicadores_dre:
+                        st.metric("Participação CPV", f"{indicadores_dre['participacao_cpv']:.2f}%".replace('.', ','))
+                    if 'participacao_desp_operacionais' in indicadores_dre:
+                        st.metric("Desp. Operacionais", f"{indicadores_dre['participacao_desp_operacionais']:.2f}%".replace('.', ','))
+                    if 'cobertura_juros' in indicadores_dre:
+                        cobertura = indicadores_dre['cobertura_juros']
+                        if cobertura == float('inf'):
+                            st.metric("Cobertura de Juros", "∞")
+                        else:
+                            st.metric("Cobertura de Juros", f"{cobertura:.2f}x".replace('.', ','))
+                
+                # Análise horizontal da DRE (se período anterior disponível)
+                if 'Valor_Anterior' in dados_dre.columns:
+                    st.subheader("📊 Evolução Temporal DRE")
+                    # Para implementação futura com período anterior
+                    st.info("Análise horizontal da DRE em desenvolvimento")
+            
+        except Exception as e:
+            st.error(f"Erro na análise da DRE: {e}")
+    else:
+        st.warning("⚠️ Carregue os dados da DRE na aba 'Dados' para visualizar a análise completa.")
+
+with tab4:
+    st.header("⚡ Indicadores Financeiros Avançados")
+    
+    if (dados_balanco is not None and not dados_balanco.empty and 
+        dados_dre is not None and not dados_dre.empty):
         
         try:
+            # Processar DRE para integração
+            dre_processada = analisador_dre.processar_dados_dre(dados_dre)
+            
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.subheader("💧 Liquidez Avançada")
+                liquidez_avancada = indicadores_avancados.calcular_liquidez_avancada(dados_balanco)
+                if not liquidez_avancada.empty:
+                    # Formatar valores
+                    liquidez_display = liquidez_avancada.copy()
+                    liquidez_display['Valor'] = liquidez_display['Valor'].apply(
+                        lambda x: formatar_numero_br(x) if abs(x) >= 1000 else f"{x:.2f}".replace('.', ',')
+                    )
+                    st.dataframe(liquidez_display, use_container_width=True, hide_index=True)
+            
+            with col2:
+                st.subheader("📈 Rentabilidade Completa")
+                rentabilidade_completa = indicadores_avancados.calcular_rentabilidade_completa(dados_balanco, dre_processada)
+                if not rentabilidade_completa.empty:
+                    # Formatar valores
+                    rentabilidade_display = rentabilidade_completa.copy()
+                    rentabilidade_display['Valor'] = rentabilidade_display['Valor'].apply(
+                        lambda x: f"{x:.2f}%".replace('.', ',') if 'Valor (%)' not in rentabilidade_display.columns else formatar_numero_br(x)
+                    )
+                    st.dataframe(rentabilidade_display, use_container_width=True, hide_index=True)
+            
+            with col3:
+                st.subheader("⚖️ Alavancagem Avançada")
+                alavancagem_avancada = indicadores_avancados.calcular_alavancagem_avancada(dados_balanco, dre_processada)
+                if not alavancagem_avancada.empty:
+                    # Formatar valores
+                    alavancagem_display = alavancagem_avancada.copy()
+                    alavancagem_display['Valor'] = alavancagem_display['Valor'].apply(
+                        lambda x: f"{x:.2f}%".replace('.', ',') if x > 100 or x < -100 or ('vezes' in str(alavancagem_display.iloc[0]['Indicador'])) else f"{x:.2f}".replace('.', ',')
+                    )
+                    st.dataframe(alavancagem_display, use_container_width=True, hide_index=True)
+            
+            # Segunda linha de indicadores
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                st.subheader("⚡ Eficiência Operacional")
+                eficiencia = indicadores_avancados.calcular_eficiencia_operacional(dados_balanco, dre_processada)
+                if not eficiencia.empty:
+                    # Formatar valores
+                    eficiencia_display = eficiencia.copy()
+                    eficiencia_display['Valor'] = eficiencia_display['Valor'].apply(
+                        lambda x: f"{x:.1f} dias".replace('.', ',') if 'dias' in str(x) or x > 10 else f"{x:.2f}".replace('.', ',')
+                    )
+                    st.dataframe(eficiencia_display, use_container_width=True, hide_index=True)
+            
+            with col2:
+                st.subheader("📊 Múltiplos de Valuation")
+                multiplos = indicadores_avancados.calcular_multiplos_valuation(
+                    dados_balanco, dre_processada, dados_mercado if dados_mercado else None
+                )
+                if not multiplos.empty:
+                    # Formatar valores
+                    multiplos_display = multiplos.copy()
+                    multiplos_display['Valor'] = multiplos_display['Valor'].apply(
+                        lambda x: f"{x:.2f}".replace('.', ',')
+                    )
+                    st.dataframe(multiplos_display, use_container_width=True, hide_index=True)
+                else:
+                    st.info("💡 Adicione dados de mercado no sidebar para ver múltiplos de valuation")
+            
+        except Exception as e:
+            st.error(f"Erro no cálculo de indicadores avançados: {e}")
+    else:
+        st.warning("⚠️ Carregue os dados de balanço e DRE para visualizar indicadores avançados.")
+
+with tab5:
+    st.header("🏭 Benchmarking Setorial")
+    
+    if (dados_balanco is not None and not dados_balanco.empty):
+        try:
+            # Calcular indicadores básicos para comparação
+            indicadores = calcular_indicadores(dados_balanco)
+            
+            # Combinar todos os indicadores em um DataFrame
+            indicadores_completos = pd.concat([
+                indicadores['liquidez'],
+                indicadores['rentabilidade'], 
+                indicadores['alavancagem']
+            ], ignore_index=True)
+            
+            # Realizar comparação setorial
+            comparacao_setorial = analise_setorial.comparar_com_setor(indicadores_completos, setor_selecionado)
+            
+            if comparacao_setorial is not None and not comparacao_setorial.empty:
+                col1, col2 = st.columns([2, 1])
+                
+                with col1:
+                    st.subheader(f"📊 Comparação com Setor: {setores_disponiveis[setores_disponiveis['codigo']==setor_selecionado]['nome'].iloc[0]}")
+                    
+                    # Formatar tabela de comparação
+                    comparacao_display = comparacao_setorial.copy()
+                    for col in ['Valor_Empresa', 'P25_Setor', 'Mediana_Setor', 'P75_Setor', 'Referencia_Setor']:
+                        if col in comparacao_display.columns:
+                            comparacao_display[col] = comparacao_display[col].apply(lambda x: f"{x:.2f}".replace('.', ','))
+                    
+                    st.dataframe(comparacao_display, use_container_width=True, hide_index=True)
+                
+                with col2:
+                    st.subheader("🎯 Score Setorial")
+                    score_setorial = analise_setorial.calcular_score_setorial(comparacao_setorial)
+                    
+                    st.metric("Score Geral", f"{score_setorial['score']:.1f}".replace('.', ','))
+                    st.metric("Classificação", score_setorial['classificacao'])
+                    st.metric("Percentil Geral", f"{score_setorial['percentil_geral']:.0f}%")
+                
+                # Gráfico de comparação setorial
+                st.subheader("📈 Visualização Comparativa")
+                grafico_benchmark = analise_setorial.gerar_grafico_benchmark(comparacao_setorial, empresa)
+                if grafico_benchmark:
+                    st.plotly_chart(grafico_benchmark, use_container_width=True)
+                
+                # Relatório setorial
+                with st.expander("📋 Relatório Setorial Detalhado", expanded=False):
+                    relatorio_setorial = analise_setorial.gerar_relatorio_setorial(
+                        comparacao_setorial, setor_selecionado, empresa
+                    )
+                    st.text(relatorio_setorial)
+            
+            else:
+                st.warning("⚠️ Não foi possível realizar a comparação setorial. Verifique se os indicadores estão calculados corretamente.")
+        
+        except Exception as e:
+            st.error(f"Erro na análise setorial: {e}")
+    else:
+        st.warning("⚠️ Carregue os dados de balanço para realizar o benchmarking setorial.")
+
+with tab6:
+    st.header("📝 Parecer Técnico")
+    
+    if (dados_balanco is not None and not dados_balanco.empty):
+        try:
             # Recalcular indicadores para o parecer
-            indicadores = calcular_indicadores(dados)
-            vertical = analise_vertical(dados)
-            horizontal = analise_horizontal(dados) if 'Valor_Anterior' in dados.columns else None
+            indicadores = calcular_indicadores(dados_balanco)
+            vertical = analise_vertical(dados_balanco)
+            horizontal = analise_horizontal(dados_balanco) if 'Valor_Anterior' in dados_balanco.columns else None
             
             # Gerar parecer automático
             parecer_info = gerar_parecer_completo(indicadores, vertical, horizontal, empresa, periodo)
@@ -262,17 +582,18 @@ with tab3:
     else:
         st.warning("⚠️ Carregue os dados para gerar o parecer.")
 
-with tab4:
-    if dados is not None and not dados.empty:
-        st.header("🏢 Relatório Corporativo")
+with tab7:
+    st.header("🏢 Relatório Executivo")
+    
+    if (dados_balanco is not None and not dados_balanco.empty):
         st.markdown("*Relatório no padrão das grandes corporações listadas em bolsa*")
         
         try:
             # Recalcular indicadores para o relatório
-            indicadores = calcular_indicadores(dados)
+            indicadores = calcular_indicadores(dados_balanco)
             
             # Gerar relatório corporativo
-            relatorio_corporativo = gerar_relatorio_corporativo(dados, indicadores, empresa, periodo, analista)
+            relatorio_corporativo = gerar_relatorio_corporativo(dados_balanco, indicadores, empresa, periodo, analista)
             
             # Mostrar relatório com formatação especial
             st.text(relatorio_corporativo)
@@ -287,10 +608,10 @@ with tab4:
     else:
         st.warning("⚠️ Carregue os dados para gerar o relatório corporativo.")
 
-with tab5:
-    if dados is not None and not dados.empty:
-        st.header("📋 Relatório Final")
-        
+with tab8:
+    st.header("📋 Exportação de Relatórios")
+    
+    if (dados_balanco is not None and not dados_balanco.empty):
         col1, col2 = st.columns([3, 1])
         
         with col1:
@@ -307,6 +628,8 @@ with tab5:
                     st.write(st.session_state.parecer_final)
                     st.markdown("### Notas Explicativas")
                     st.write(st.session_state.notas_final)
+            else:
+                st.info("Complete o parecer na aba 'Parecer Técnico' para visualizar o relatório final.")
         
         with col2:
             st.subheader("⬇️ Exportar")

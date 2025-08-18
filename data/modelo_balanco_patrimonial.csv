@@ -1,0 +1,30 @@
+Conta,Valor_Atual,Valor_Anterior
+ATIVO CIRCULANTE,1500000,1400000
+Caixa e Equivalentes de Caixa,250000,200000
+Aplicações Financeiras,150000,120000
+Contas a Receber,400000,380000
+Estoques,350000,320000
+Despesas Antecipadas,50000,45000
+Outros Ativos Circulantes,300000,335000
+ATIVO NÃO CIRCULANTE,2800000,2600000
+Realizável a Longo Prazo,200000,180000
+Investimentos,100000,95000
+Imobilizado,2200000,2100000
+Intangível,300000,225000
+ATIVO TOTAL,4300000,4000000
+PASSIVO CIRCULANTE,800000,750000
+Fornecedores,300000,280000
+Empréstimos e Financiamentos,200000,190000
+Obrigações Trabalhistas,120000,115000
+Obrigações Tributárias,80000,75000
+Dividendos a Pagar,50000,45000
+Outras Obrigações,50000,45000
+PASSIVO NÃO CIRCULANTE,1200000,1100000
+Empréstimos e Financiamentos,900000,850000
+Provisões,150000,140000
+Outras Obrigações,150000,110000
+PATRIMÔNIO LÍQUIDO,2300000,2150000
+Capital Social,1500000,1500000
+Reservas de Capital,200000,200000
+Reservas de Lucros,450000,350000
+Lucros Acumulados,150000,100000

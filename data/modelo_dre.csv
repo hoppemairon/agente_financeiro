@@ -1,0 +1,19 @@
+Conta,Valor_Atual,Valor_Anterior
+Receita Bruta,5000000,4500000
+Deduções da Receita Bruta,500000,450000
+RECEITA LÍQUIDA,4500000,4050000
+Custo dos Produtos Vendidos,2700000,2430000
+LUCRO BRUTO,1800000,1620000
+Despesas Operacionais,900000,810000
+Despesas Comerciais,450000,405000
+Despesas Administrativas,300000,270000
+Despesas Gerais,150000,135000
+EBITDA,900000,810000
+Depreciação e Amortização,200000,180000
+EBIT,700000,630000
+Receitas Financeiras,50000,45000
+Despesas Financeiras,150000,135000
+RESULTADO ANTES DO IR,600000,540000
+Imposto de Renda,120000,108000
+Contribuição Social,60000,54000
+LUCRO LÍQUIDO,420000,378000
